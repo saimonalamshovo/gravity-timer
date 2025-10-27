@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gravity Timer • Flip Cube Pomodoro</title>
+  <meta name="description" content="A flip‑to‑start gravity timer web app with 3D cube presets (5/10/30/60), manual mode up to 99:59, count‑up mode, vibration & audio alerts. Built with advanced HTML/CSS/JS." />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#0b0f19;           /* deep space */
+      --card:rgba(255,255,255,.08);
+      --frost:rgba(255,255,255,.18);
+      --text:#e8eefc;
+      --muted:#9fb1d0;
+      --accent:#74caff;       /* teal‑blue */
+      --accent-2:#66ffd1;     /* mint */
+      --danger:#ff6b6b;
+      --shadow: 0 10px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08);
+      --glass: blur(16px) saturate(140%);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; background:radial-gradient(1200px 800px at 20% -10%, #162038 0%, #0b0f19 55%) fixed;
+      color:var(--text); font-family:Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      overflow-x:hidden;
+    }
+
+    /* Raining sand particles */
+    .sand{position:fixed; inset:0; pointer-events:none; z-index:0}
+    .sand i{position:absolute; width:2px; height:2px; background:linear-gradient(#fff7, #fff0); border-radius:50%; filter:blur(.2px); animation:fall linear infinite; opacity:.5}
+    @keyframes fall{to{transform:translate3d(var(--dx),100vh,0)}}
+
+    header{
+      position:sticky; top:0; z-index:10; backdrop-filter:var(--glass); background:linear-gradient(180deg, rgba(15,20,33,.8), rgba(15,20,33,.3)); border-bottom:1px solid #ffffff1a;
+    }
+    .wrap{max-width:1200px; margin:0 auto; padding:18px 22px; display:flex; align-items:center; gap:16px}
+    .logo{display:grid; place-items:center; width:38px; height:38px; border-radius:10px; background:linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow:0 8px 24px rgba(116,202,255,.35)}
+    .brand{font-weight:800; letter-spacing:.2px}
+    .sub{font-size:.9rem; color:var(--muted)}
+    .actions{margin-left:auto; display:flex; gap:10px}
+    .btn{appearance:none; border:1px solid #ffffff30; background:var(--card); color:var(--text); padding:10px 14px; border-radius:12px; cursor:pointer; transition:.2s ease; backdrop-filter:var(--glass); box-shadow:var(--shadow)}
+    .btn:hover{border-color:#ffffff70; transform:translateY(-1px)}
+    .btn.primary{border-color:transparent; background:linear-gradient(135deg, #1d2b4a, #15324a); outline:1px solid #6cc0ff33}
+    .tag{font-size:.75rem; padding:4px 8px; border-radius:999px; border:1px solid #ffffff2a; opacity:.9}
+
+    main{position:relative; z-index:1}
+    .grid{max-width:1200px; margin:28px auto; display:grid; grid-template-columns:1.2fr .8fr; gap:28px; padding:0 22px}
+    @media (max-width:980px){.grid{grid-template-columns:1fr;}}
+
+    .panel{background:var(--card); border:1px solid #ffffff1e; border-radius:22px; padding:20px; box-shadow:var(--shadow); backdrop-filter:var(--glass)}
+
+    /* Timer display */
+    .timer-head{display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:10px}
+    .display{font-size:clamp(42px, 7vw, 86px); font-weight:800; letter-spacing:2px; line-height:1; text-shadow:0 6px 20px #0008}
+    .state-dot{width:10px; height:10px; border-radius:50%; background:#8a94a7; box-shadow:0 0 0 6px rgba(255,255,255,.04) inset}
+    .state-dot.running{background: #66ffd1}
+    .state-dot.paused{background: #ffd166}
+    .state-dot.almost{background: #ff7b7b}
+
+    .controls{display:flex; flex-wrap:wrap; gap:10px; margin:14px 0}
+    .controls .btn{font-weight:600}
+
+    /* 3D cube */
+    .stage{position:relative; height:360px; perspective:1200px; display:grid; place-items:center}
+    .cube{position:relative; transform-style:preserve-3d; width:220px; height:220px; transition:transform 900ms cubic-bezier(.2,.9,.2,1)}
+    .face{position:absolute; inset:0; display:grid; place-items:center; border-radius:18px; border:1px solid #ffffff26; backdrop-filter:var(--glass); background:linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03)); box-shadow:var(--shadow)}
+    .face button{all:unset; cursor:pointer; display:grid; place-items:center; width:100%; height:100%}
+    .face h2{margin:0; font-size:62px; font-weight:800; letter-spacing:1px}
+    .face p{margin:0; color:var(--muted)}
+
+    /* place faces */
+    .f-front{transform:translateZ(110px)}
+    .f-back{transform:rotateY(180deg) translateZ(110px)}
+    .f-right{transform:rotateY(90deg) translateZ(110px)}
+    .f-left{transform:rotateY(-90deg) translateZ(110px)}
+    .f-top{transform:rotateX(90deg) translateZ(110px)}
+    .f-bottom{transform:rotateX(-90deg) translateZ(110px)}
+
+    .legend{display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px; margin-top:12px}
+    .legend .chip{padding:10px 12px; border:1px solid #ffffff1f; border-radius:12px; background:var(--frost)}
+
+    /* Right column */
+    .card{display:grid; gap:14px}
+    .row{display:flex; gap:10px; align-items:center}
+    label{font-size:.9rem; color:var(--muted)}
+    input[type="number"]{width:90px; padding:10px 12px; border-radius:12px; border:1px solid #ffffff24; background:#0f1628; color:var(--text)}
+    select{padding:10px 12px; border-radius:12px; border:1px solid #ffffff24; background:#0f1628; color:var(--text)}
+    .switch{position:relative; width:54px; height:30px; background:#0f1628; border:1px solid #ffffff2a; border-radius:999px; cursor:pointer}
+    .switch i{position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:linear-gradient(135deg, var(--accent), var(--accent-2)); transition:.25s; box-shadow:0 8px 24px rgba(116,202,255,.35)}
+    .switch.on i{left:27px}
+
+    .foot{max-width:1200px; margin:22px auto 60px; padding:0 22px; color:var(--muted)}
+    .specs{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px}
+    @media (max-width:800px){.specs{grid-template-columns:1fr}}
+    .spec{padding:18px; border-radius:16px; border:1px solid #ffffff1f; background:var(--card)}
+    .spec h4{margin:0 0 6px; color:#cce6ff}
+
+    .inline-link{color:var(--accent)}
+    .kbd{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; font-size:.8rem; padding:.1rem .3rem; border:1px solid #ffffff22; background:#0b1224; border-radius:6px}
+
+    /* Toast */
+    .toast{position:fixed; bottom:20px; left:50%; transform:translateX(-50%) translateY(30px); background:#0f1628; border:1px solid #ffffff2a; color:var(--text); border-radius:12px; padding:10px 14px; box-shadow:var(--shadow); opacity:0; transition:.3s}
+    .toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+  </style>
+</head>
+<body>
+  <div class="sand" aria-hidden="true"></div>
+  <header>
+    <div class="wrap">
+      <div class="logo" title="Gravity Timer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 3v4" stroke="#03131a" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="8" stroke="#03131a" stroke-width="2" fill="#e8faff"/><path d="M12 12l4-1" stroke="#03131a" stroke-width="2" stroke-linecap="round"/></svg></div>
+      <div>
+        <div class="brand">Gravity Timer</div>
+        <div class="sub">Flip‑to‑start cube • Manual • Count‑Up • Alerts</div>
+      </div>
+      <div class="actions">
+        <span class="tag">Built for Pomodoro</span>
+        <button class="btn" id="shareBtn" title="Copy shareable state">Share</button>
+        <button class="btn primary" id="installBtn" title="Install as app">Install</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="grid">
+      <!-- Left: Interactive Timer -->
+      <div class="panel">
+        <div class="timer-head">
+          <div class="row" style="gap:12px">
+            <div id="stateDot" class="state-dot" title="Status"></div>
+            <div class="display" id="display">00:00</div>
+          </div>
+          <div class="row">
+            <label for="modeSelect">Mode</label>
+            <select id="modeSelect" title="Choose a mode">
+              <option value="gravity">Gravity Presets</option>
+              <option value="manual">Manual Countdown</option>
+              <option value="countup">Count‑Up</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="stage" id="stage">
+          <div class="cube" id="cube" aria-live="polite" aria-label="Gravity timer cube. Click a face to start that preset.">
+            <div class="face f-front"><button data-min="5"><h2>5</h2><p>min</p></button></div>
+            <div class="face f-back"><button data-min="60"><h2>60</h2><p>min</p></button></div>
+            <div class="face f-right"><button data-min="30"><h2>30</h2><p>min</p></button></div>
+            <div class="face f-left"><button data-min="10"><h2>10</h2><p>min</p></button></div>
+            <div class="face f-top"><button data-min="25"><h2>25</h2><p>focus</p></button></div>
+            <div class="face f-bottom"><button data-min="15"><h2>15</h2><p>break</p></button></div>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button class="btn" id="startBtn">Start</button>
+          <button class="btn" id="pauseBtn">Pause</button>
+          <button class="btn" id="resetBtn">Reset</button>
+          <button class="btn" id="lapBtn" title="Mark a lap (count‑up)">Lap</button>
+          <button class="btn" id="fullscreenBtn">Fullscreen</button>
+        </div>
+        <div class="legend">
+          <div class="chip">Flip/Click a face to set <b>5/10/30/60</b> minutes</div>
+          <div class="chip">Manual up to <b>99:59</b> • Count‑Up with <span class="kbd">L</span> Lap</div>
+          <div class="chip">Alerts: <b>Mute / Low / High</b> • <b>Vibration</b></div>
+        </div>
+      </div>
+
+      <!-- Right: Settings & Info -->
+      <aside class="panel card">
+        <h3 style="margin:0">Settings</h3>
+        <div class="row">
+          <label>Alert Volume</label>
+          <select id="volumeSelect">
+            <option value="0">Mute</option>
+            <option value="0.3">Low</option>
+            <option value="1">High</option>
+          </select>
+        </div>
+        <div class="row" style="justify-content:space-between">
+          <label>Vibration</label>
+          <div class="switch" id="vibeSwitch" role="switch" aria-checked="false"><i></i></div>
+        </div>
+        <div class="row" style="gap:12px">
+          <label for="mMin">Manual</label>
+          <input id="mMin" type="number" min="0" max="99" value="0" aria-label="Manual minutes"> :
+          <input id="mSec" type="number" min="0" max="59" value="30" aria-label="Manual seconds">
+          <button class="btn" id="applyManual">Apply</button>
+        </div>
+        <div class="row" style="gap:12px">
+          <label for="countUpStart">Count‑Up</label>
+          <input id="countUpStart" type="number" min="0" max="359999" value="0" aria-label="Start seconds (optional)"/>
+          <button class="btn" id="applyCountUp">Start at</button>
+        </div>
+        <div class="row">
+          <label>Auto‑start on flip</label>
+          <div class="switch on" id="autoStartSwitch" role="switch" aria-checked="true"><i></i></div>
+        </div>
+
+        <hr style="border-color:#ffffff1a; width:100%"/>
+
+        <h3 style="margin:.2rem 0 0">About</h3>
+        <p style="margin:.2rem 0; color:var(--muted)">A gravity timer is a cube‑shaped digital timer that uses an internal gravity sensor. Flip the cube to a face to instantly start its preset countdown — perfect for studying, cooking, exercising, or deep work.</p>
+        <ul style="margin
